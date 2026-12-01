@@ -1,0 +1,7 @@
+# README
+A web-based cognitive-linguistic application designed to help patients improve their cognitive and language abilities through interactive picture-based exercises.
+
+Prepared with the help of _Gemma-4-EB 12B_ and other LLMs. 
+Pictograms taken from: [ARASAAC](https://arasaac.org/pictograms/search)
+
+Developers: [Isha Wosti](https://scholar.google.com/citations?user=sFLM1psAAAAJ&hl=en&oi=ao) and [Pratik Bhandari](https://pratikb.com/) at the [Nepal Center for Cognition and Society (NCCS)](https://nccsnepal.org/)
