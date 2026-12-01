@@ -5,117 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Cognitive Communication Therapy</title>
 
-<!--
-=====================================================================
- CHANGELOG: DEFECTS FIXED VS. PREVIOUS VERSION
-=====================================================================
- D1  Only 2 items. -> 20 items in a data bank (ITEMS), 3 difficulty levels.
- D2  Correct answer always at a fixed position (0, then 3). -> Position is
-     randomized per trial; the same position never repeats on consecutive
-     trials (prevents position bias).
- D3  Images hotlinked from 5+ random hosts, including personal photos of
-     real people, with unclear licences. -> One configurable image host, one
-     file per picture key, no photos of people. Licence check still required
-     (see OPTIMIZATION O6).
- D4  Grey (#f2f2f2) cell background made the grid boxes visible, which
-     violates "no visible lines". -> White cells. Images must be pre-processed
-     onto identical white squares (see O5).
- D5  lang="en" on Nepali content: wrong hyphenation, font selection and
-     screen-reader language. -> lang="ne" with a Devanagari font stack.
- D6  An HTML comment sat inside a JavaScript string line. It works
-     only because of a legacy rule in classic scripts (ECMAScript Annex B) and
-     breaks in modules and linters. -> Removed. Notes now use // comments.
- D7  Failed image loads left a blank cell with no record. -> Fallback label,
-     error logged to the session record and shown in the summary.
- D8  Long Nepali questions could wrap or overflow on a 320 px screen. ->
-     nowrap plus a fit routine that shrinks the font until the question fits.
- D9  Images were requested only when each item appeared. -> All session
-     images are preloaded at start, so no empty cells appear mid-session.
- D10 Session data was only outcome + attempts, lost on refresh, not exported.
-     -> Event log with timestamps, reaction times and tapped picture; autosave
-     to localStorage; resume; CSV export.
- D11 The retry could silently repeat the same wrong picture. -> Repeats are
-     flagged as perseverative in the log. Locking the wrong picture on retry is
-     a config switch.
- D12 Feedback timers could overlap with taps. -> Explicit state machine:
-     "start" | "awaiting" | "feedback" | "done". Taps are accepted only in
-     "awaiting".
- D13 Summary built with innerHTML. -> DOM APIs with textContent, so no
-     markup injection from data.
- D14 window.onload delayed the first item. -> Starts directly after the DOM.
- D15 Patient identifier could be a name. -> Input accepts codes only
-     (letters, digits, - and _), with an on-screen reminder.
- D16 Saved sessions could be resumed against a changed item bank, producing
-     mismatched items. -> BANK_VERSION stored with each session; mismatches are
-     not offered for resume.
- D17 Bank errors (missing picture keys, duplicates, wrong count) went
-     unnoticed. -> validateBank() reports them to the console at start.
-
-=====================================================================
- OPTIMIZATIONS
-=====================================================================
- O1  Content is data (ITEMS, PICTURES, QUESTIONS). Logic never changes when
-     items are edited.
- O2  Explicit state machine replaces scattered boolean flags.
- O3  Seeded random generator (mulberry32, state stored in the session). Any
-     session can be reproduced exactly from its seed.
- O4  Images load from one folder, preloaded in the background. Use WebP files
-     of about 512 px to keep the download small for low-bandwidth clinics.
- O5  Pre-process every picture to a square canvas with the same white
-     background and the same margin. Then object-fit: contain produces no
-     visible seams, and the picture size looks identical across items.
- O6  Licensing: ARASAAC pictograms are CC BY-NC-SA, which prohibits commercial
-     use. Share-alike symbol sets with commercial terms (such as Global Symbols
-     sets) can be used in commercial products with attribution. Commission
-     original drawings or use CC0 sources if you plan to sell the app.
- O7  touch-action: manipulation removes the mobile tap delay.
- O8  Session log is one row per tap (not per item), so retries, error types
-     and reaction times are all recoverable.
- O9  Summary is generated from the log, so every metric can be recomputed from
-     the CSV later.
- O10 Works offline once images are cached. A service worker would be the next
-     step (see the notes at the end of this file).
-
-=====================================================================
- CLINICAL AND DESIGN INSIGHTS
-=====================================================================
- I1  Difficulty tiers. Level 1 (items 1-7) uses unrelated foils and establishes
-     the task. Level 2 (items 8-14) uses same-domain foils, which tests category
-     knowledge. Level 3 (items 15-20) uses visual or category lures (a round
-     orange beside a ball and a clock; a bird beside an airplane), which tests
-     whether the patient responds to meaning rather than shape. Level 1
-     alone risks a ceiling effect.
- I2  Keep one picture style within each session. Mixed styles (photos,
-     vectors, line drawings) let the patient choose by salience rather than
-     meaning. A 2024 study of ARASAAC pictograms found that transparency and
-     iconicity vary across items, so stimulus choice affects what the score
-     measures.
- I3  Error types are clinically informative. Record whether each error was
-     perseverative (same wrong picture on retry), same-domain, or unrelated.
-     Perseveration is a meaningful signal in TBI and dementia, where accuracy
-     alone can look similar for very different underlying problems.
- I4  Independent accuracy (first try) and eventual accuracy (within two tries)
-     are the two numbers clinicians usually report. Both are kept separate,
-     and the gap between them is a rough index of responsiveness to feedback.
- I5  Feedback after two errors is a clinical decision, not a coding one. The
-     default does not reveal the answer (matching your spec). Reveal is a config
-     switch for protocols that use errorful learning with corrective feedback.
- I6  Reaction time is measured from presentation to tap. After a resume the
-     first reaction time may include the time the app was closed, so treat that
-     first value as invalid if you see an outlier.
- I7  Privacy. Use pseudonymous codes only. Session data stays on the device
-     unless you export it. Check your local data-protection rules before
-     storing patient-linked data beyond the session.
- I8  Clinician review. Have a Nepali-speaking SLP review each question,
-     target word and distractor. Vocabulary such as "kitchen utensil" and
-     "clothing" has regional variants, and an item that is ambiguous in one
-     region will distort the score.
- I9  Session length. 20 trials with two attempts each usually takes a few
-     minutes, which suits a therapy session. Fatigue effects are worth
-     tracking through the reaction-time trend across the session.
-=====================================================================
--->
-
 <style>
 :root {
   --bg: #ffffff;
@@ -159,7 +48,23 @@ html, body {
   flex: 0 0 auto;
   text-align: center;
   padding: 8px 4px 16px;
+  position: relative;
 }
+#trial-counters {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+#first-try-counter { color: var(--correct); }
+#overall-counter { color: #d6a000; }
+#question-text { padding-top: 42px; }
 #question-text {
   font-size: 30px;            /* starting size; fitQuestion() shrinks it if needed */
   font-weight: 700;
@@ -249,8 +154,36 @@ html, body {
   justify-content: center;
   text-align: center;
   gap: 14px;
+  position: relative;
+  padding-top: 92px;
+  padding-bottom: 76px;
 }
 #start-screen h1 { font-size: 1.5rem; }
+#logo-row {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.logo-image {
+  width: min(30vw, 140px);
+  max-height: 66px;
+  height: auto;
+  object-fit: contain;
+}
+#developer-credit {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 12px;
+  right: 12px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+}
 .note { color: var(--muted); font-size: 0.95rem; }
 #patient-code {
   font-size: 1.1rem;
@@ -323,19 +256,35 @@ html, body {
 
   <!-- START SCREEN -->
   <section id="start-screen" class="screen active">
+    <div id="logo-row" aria-label="Organization logos">
+      <img class="logo-image" src="./logo/nccs.png" alt="NCCS logo">
+      <img class="logo-image" src="./logo/shabda.png" alt="Shabda Health logo">
+    </div>
     <h1>Cognitive Communication Therapy</h1>
     <p class="note">Enter a patient <strong>code</strong> (not a name).</p>
     <input id="patient-code" type="text" maxlength="20" autocomplete="off"
-           autocapitalize="characters" placeholder="e.g. P-014">
+           autocapitalize="characters" placeholder="e.g. P-017">
     <p id="code-msg" class="msg"></p>
     <button id="start-btn" class="btn" type="button">Start session</button>
     <button id="resume-btn" class="btn secondary" type="button" hidden>Resume saved session</button>
     <button id="export-last-btn" class="btn secondary" type="button" hidden>Download last session (CSV)</button>
+    <p id="developer-credit">
+  developed by
+  <a href="https://scholar.google.com/citations?user=sFLM1psAAAAJ&hl=en&oi=ao" target="_blank">Isha Wosti</a>
+  and
+  <a href="https://pratikb.com/" target="_blank">Dr. Pratik Bhandari</a>
+  at the
+  <a href="https://nccsnepal.org/" target="_blank">Nepal Center for Cognition and Society</a> 
+</p>
   </section>
 
   <!-- SESSION SCREEN: top = question, bottom = 2x2 picture grid -->
   <section id="session-screen" class="screen">
     <header id="question-area">
+      <div id="trial-counters" aria-live="polite">
+        <span id="first-try-counter">First try: 0/20</span>
+        <span id="overall-counter">Overall: 0/20</span>
+      </div>
       <h1 id="question-text"></h1>
     </header>
     <div id="grid-stage">
@@ -381,7 +330,9 @@ const BANK_VERSION = "2.0-20items";
 
 const CONFIG = {
   // REPLACE with the folder where you host the images.
-  IMAGE_BASE_URL: "https://cdn.jsdelivr.net/gh/pratik-bhandari/ccdtherapy@main/images/",
+  // Load picture files from a local folder beside this HTML file.
+  // Put the images in ./images/ and keep the filenames as picture keys (e.g., apple.png).
+  IMAGE_BASE_URL: "./images/",
   IMAGE_EXT: ".png",
 
   ATTEMPTS_PER_ITEM: 2,               // two attempts per trial
@@ -398,19 +349,56 @@ const CONFIG = {
    The file for each key is <IMAGE_BASE_URL><key>.<IMAGE_EXT>
    ========================================================== */
 const PICTURES = {
-  apple: "Apple", banana: "Banana", orange: "Orange", carrot: "Carrot",
-  potato: "Potato", cabbage: "Cabbage", mango: "Mango", egg: "Egg",
-  bread: "Bread", mushroom: "Mushroom",
-  car: "Car", bus: "Bus", airplane: "Airplane", boat: "Boat",
-  cow: "Cow", horse: "Horse", fish: "Fish", cat: "Cat", dog: "Dog", bird: "Bird",
-  shirt: "Shirt", shoe: "Shoe", cap: "Cap",
-  hand: "Hand", ear: "Ear",
-  table: "Table", chair: "Chair", bed: "Bed", door: "Door", window: "Window",
-  house: "House", bridge: "Bridge", tower: "Tower", lamp: "Lamp",
-  spoon: "Spoon", cup: "Cup", pot: "Pot", bowl: "Bowl", bucket: "Bucket", bottle: "Bottle",
-  book: "Book", pencil: "Pencil", pen: "Pen", clock: "Clock", key: "Key",
-  umbrella: "Umbrella", ball: "Ball", tree: "Tree", leaf: "Leaf", flower: "Flower",
-  sun: "Sun", kite: "Kite", balloon: "Balloon", shell: "Shell", rock: "Rock"
+  // Fruits
+  apple: "Apple", banana: "Banana", mango: "Mango", orange: "Orange", watermelon: "Watermelon",
+
+  // Vegetables
+  cabbage: "Cabbage", carrot: "Carrot", potato: "Potato", mushroom: "Mushroom",
+
+  // Food and meals
+  bread: "Bread", egg: "Egg", rice: "Rice", soup: "Soup",
+
+  // Animals
+  bird: "Bird", cat: "Cat", cow: "Cow", dog: "Dog", fish: "Fish", frog: "Frog", horse: "Horse", lizard: "Lizard", snake: "Snake", worm: "Worm",
+
+  // Insects
+  fly: "Fly", mosquito: "Mosquito",
+
+  // Vehicles and transportation
+  airplane: "Airplane", boat: "Boat", bus: "Bus", car: "Car", ship: "Ship",
+
+  // Clothing and accessories
+  cap: "Cap", gloves: "Gloves", scarf: "Scarf", shirt: "Shirt", shoe: "Shoe", tie: "Tie", topi: "Topi", umbrella: "Umbrella",
+
+  // Body parts
+  baby: "Baby", ear: "Ear", eye: "Eye", eyes: "Eyes", face: "Face", finger: "Finger", foot: "Foot", hand: "Hand", head: "Head", headbump: "Headbump",
+
+  // Furniture and bedding
+  bed: "Bed", blanket: "Blanket", chair: "Chair", desk: "Desk", pillow: "Pillow", table: "Table", sofa: "Sofa",
+
+  // Household objects
+  door: "Door", house: "House", key: "Key", lamp: "Lamp", window: "Window", wall: "Wall", boxopen: "Boxopen",
+
+  // Kitchen utensils and containers
+  bottle: "Bottle", bowl: "Bowl", bucket: "Bucket", choppingboard: "Choppingboard", cup: "Cup", fork: "Fork", plate: "Plate", pot: "Pot", spoon: "Spoon", tap: "Tap",
+
+  // Personal care and accessories
+  comb: "Comb", ring: "Ring", watch: "Watch",
+
+  // Stationery and learning objects
+  book: "Book", pen: "Pen", pencil: "Pencil", clock: "Clock",
+
+  // Nature and environment
+  flower: "Flower", grass: "Grass", leaf: "Leaf", log: "Log", rock: "Rock", rose: "Rose", shell: "Shell", stick: "Stick", tree: "Tree", sun: "Sun", paral: "Paral",
+
+  // Water and geographical features
+  river: "River", road: "Road",
+
+  // Toys and recreational objects
+  ball: "Ball", balloon: "Balloon", kite: "Kite",
+
+  // Traffic and road safety
+  stop: "Stop", stopsign: "Stopsign", trafficlights: "Trafficlights"
 };
 
 /* ==========================================================
@@ -419,10 +407,10 @@ const PICTURES = {
    ========================================================== */
 const QUESTIONS = {
   fruit:     "तलका मध्ये कुन फलफूल हो?",       // which is a fruit?
-  vehicle:   "तलका मध्ये कुन सवारी साधन हो?",   // which is a vehicle?
-  animal:    "तलका मध्ये कुन जनावर हो?",        // which is an animal?
   vegetable: "तलका मध्ये कुन तरकारी हो?",       // which is a vegetable?
-  clothing:  "तलका मध्ये कुन कपडा हो?",         // which is clothing?
+  vehicle:   "तलका मध्ये कुन सवारीसाधन हो?",   // which is a vehicle?
+  animal:    "तलका मध्ये कुन जनावर हो?",        // which is an animal?
+  clothing:  "तलका मध्ये कुन लुगा-कपडा हो?",         // which is clothing?
   bodypart:  "तलका मध्ये कुन शरीरको अंग हो?",   // which is a body part?
   furniture: "तलका मध्ये कुन फर्निचर हो?",     // which is furniture?
   utensil:   "तलका मध्ये कुन भाँडा हो?"         // which is a kitchen utensil?
@@ -442,29 +430,29 @@ function item(id, level, category, target, foils) {
 const ITEMS = [
   // ----- Level 1: unrelated foils -----
   item(1,  1, "fruit",     "apple",    ["chair", "dog", "shoe"]),
-  item(2,  1, "vehicle",   "car",      ["apple", "cup", "cat"]),
-  item(3,  1, "animal",    "cow",      ["spoon", "bread", "umbrella"]),
-  item(4,  1, "vegetable", "carrot",   ["chair", "clock", "cap"]),
+  item(2,  1, "vegetable", "carrot",   ["chair", "clock", "cap"]),
+  item(3,  1, "vehicle",   "car",      ["apple", "cup", "cat"]),
+  item(4,  1, "animal",    "cow",      ["spoon", "bread", "umbrella"]),
   item(5,  1, "clothing",  "shirt",    ["pot", "ball", "tree"]),
   item(6,  1, "bodypart",  "hand",     ["sun", "book", "pencil"]),
   item(7,  1, "furniture", "table",    ["fish", "flower", "key"]),
 
   // ----- Level 2: same-domain foils -----
   item(8,  2, "fruit",     "banana",   ["carrot", "bread", "egg"]),
-  item(9,  2, "vehicle",   "bus",      ["house", "bridge", "tower"]),
-  item(10, 2, "animal",    "horse",    ["tree", "flower", "mushroom"]),
-  item(11, 2, "vegetable", "potato",   ["apple", "mango", "banana"]),
-  item(12, 2, "clothing",  "shoe",     ["cup", "bottle", "spoon"]),
+  item(9,  2, "vegetable", "potato",   ["apple", "mango", "banana"]),
+  item(10, 2, "vehicle",   "bus",      ["house", "ball", "wall"]),
+  item(11, 2, "animal",    "horse",    ["tree", "flower", "mushroom"]),
+  item(12, 2, "clothing",  "vest",     ["cup", "bottle", "spoon"]),
   item(13, 2, "utensil",   "spoon",    ["book", "pen", "clock"]),
-  item(14, 2, "furniture", "bed",      ["door", "window", "house"]),
+  item(14, 2, "furniture", "sofa",      ["door", "boxopen", "log"]),
 
   // ----- Level 3: visual or category lures -----
   item(15, 3, "fruit",     "orange",   ["ball", "sun", "clock"]),
-  item(16, 3, "vehicle",   "airplane", ["bird", "kite", "balloon"]),
-  item(17, 3, "animal",    "fish",     ["boat", "leaf", "spoon"]),
-  item(18, 3, "vegetable", "cabbage",  ["ball", "tree", "rock"]),
-  item(19, 3, "clothing",  "cap",      ["bowl", "bucket", "lamp"]),
-  item(20, 3, "bodypart",  "ear",      ["leaf", "shell", "flower"])
+  item(16, 3, "vegetable", "cabbage",  ["ball", "tree", "flower"]),
+  item(17, 3, "vehicle",   "airplane", ["bird", "kite", "balloon"]),
+  item(18, 3, "animal",    "fish",     ["boat", "ship", "rock"]),
+  item(19, 3, "clothing",  "scarf",      ["bowl", "bucket", "lamp"]),
+  item(20, 3, "bodypart",  "ear",      ["leaf", "rock", "flower"])
 ];
 
 /* ==========================================================
@@ -478,6 +466,8 @@ const codeMsg        = document.getElementById("code-msg");
 const questionEl     = document.getElementById("question-text");
 const imageGrid      = document.getElementById("image-grid");
 const progressEl     = document.getElementById("progress");
+const firstTryCounterEl = document.getElementById("first-try-counter");
+const overallCounterEl = document.getElementById("overall-counter");
 const cells          = [...document.querySelectorAll(".cell")];
 const resumeBtn      = document.getElementById("resume-btn");
 const exportLastBtn  = document.getElementById("export-last-btn");
@@ -595,6 +585,16 @@ function updateProgress() {
   progressEl.textContent = `${session.pos + 1} / ${session.order.length}`;
 }
 
+/* Trial accuracy counters: first-try accuracy (green) and eventual accuracy (yellow). */
+function updateTrialCounters() {
+  if (!session) return;
+  const total = session.order.length;
+  const firstTry = session.results.filter(r => r.outcome === "first-correct").length;
+  const eventual = session.results.filter(r => r.outcome === "first-correct" || r.outcome === "retry-correct").length;
+  firstTryCounterEl.textContent = `First try: ${firstTry}/${total}`;
+  overallCounterEl.textContent = `Overall: ${eventual}/${total}`;
+}
+
 /* Draws the current item and starts the attempt clock. */
 function presentCurrent() {
   const cur = session.current;
@@ -615,6 +615,7 @@ function presentCurrent() {
 
   presentedAt = performance.now();
   updateProgress();
+  updateTrialCounters();
 }
 
 /* Preload every picture in the bank so no cell is empty mid-session. */
@@ -682,6 +683,7 @@ function finishItem(outcome) {
     itemId: it.id, level: it.level, category: it.category, target: it.target,
     outcome, attemptsUsed: s.attemptNo
   });
+  updateTrialCounters();
   s.itemDone = true;      // lets a resumed session skip an already recorded trial
   save();
   timer = setTimeout(nextItem, CONFIG.FEEDBACK_MS);
