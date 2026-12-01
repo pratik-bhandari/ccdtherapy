@@ -48,7 +48,23 @@ html, body {
   flex: 0 0 auto;
   text-align: center;
   padding: 8px 4px 16px;
+  position: relative;
 }
+#trial-counters {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+#first-try-counter { color: var(--correct); }
+#overall-counter { color: #d6a000; }
+#question-text { padding-top: 42px; }
 #question-text {
   font-size: 30px;            /* starting size; fitQuestion() shrinks it if needed */
   font-weight: 700;
@@ -138,8 +154,36 @@ html, body {
   justify-content: center;
   text-align: center;
   gap: 14px;
+  position: relative;
+  padding-top: 92px;
+  padding-bottom: 76px;
 }
 #start-screen h1 { font-size: 1.5rem; }
+#logo-row {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.logo-image {
+  width: min(30vw, 140px);
+  max-height: 66px;
+  height: auto;
+  object-fit: contain;
+}
+#developer-credit {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 12px;
+  right: 12px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+}
 .note { color: var(--muted); font-size: 0.95rem; }
 #patient-code {
   font-size: 1.1rem;
@@ -212,6 +256,10 @@ html, body {
 
   <!-- START SCREEN -->
   <section id="start-screen" class="screen active">
+    <div id="logo-row" aria-label="Organization logos">
+      <img class="logo-image" src="./logo/nccs.png" alt="NCCS logo">
+      <img class="logo-image" src="./logo/shabda.png" alt="Shabda Health logo">
+    </div>
     <h1>Cognitive Communication Therapy</h1>
     <h6>developed by Isha Wosti and Pratik Bhandari at NCCS</h6>
     <p class="note">Enter a patient <strong>code</strong> (not a name).</p>
@@ -221,11 +269,23 @@ html, body {
     <button id="start-btn" class="btn" type="button">Start session</button>
     <button id="resume-btn" class="btn secondary" type="button" hidden>Resume saved session</button>
     <button id="export-last-btn" class="btn secondary" type="button" hidden>Download last session (CSV)</button>
+    <p id="developer-credit">
+  developed by
+  <a href="https://scholar.google.com/citations?user=sFLM1psAAAAJ&hl=en&oi=ao" target="_blank">Isha Wosti</a>
+  and
+  <a href="https://pratikb.com/" target="_blank">Dr. Pratik Bhandari</a>
+  at the
+  <a href="https://nccsnepal.org/" target="_blank">Nepal Center for Cognition and Society</a> 
+</p>
   </section>
 
   <!-- SESSION SCREEN: top = question, bottom = 2x2 picture grid -->
   <section id="session-screen" class="screen">
     <header id="question-area">
+      <div id="trial-counters" aria-live="polite">
+        <span id="first-try-counter">First try: 0/20</span>
+        <span id="overall-counter">Overall: 0/20</span>
+      </div>
       <h1 id="question-text"></h1>
     </header>
     <div id="grid-stage">
@@ -271,7 +331,9 @@ const BANK_VERSION = "2.0-20items";
 
 const CONFIG = {
   // REPLACE with the folder where you host the images.
-  IMAGE_BASE_URL: "https://cdn.jsdelivr.net/gh/pratik-bhandari/ccdtherapy@main/images/",
+  // Load picture files from a local folder beside this HTML file.
+  // Put the images in ./images/ and keep the filenames as picture keys (e.g., apple.png).
+  IMAGE_BASE_URL: "./images/",
   IMAGE_EXT: ".png",
 
   ATTEMPTS_PER_ITEM: 2,               // two attempts per trial
@@ -405,6 +467,8 @@ const codeMsg        = document.getElementById("code-msg");
 const questionEl     = document.getElementById("question-text");
 const imageGrid      = document.getElementById("image-grid");
 const progressEl     = document.getElementById("progress");
+const firstTryCounterEl = document.getElementById("first-try-counter");
+const overallCounterEl = document.getElementById("overall-counter");
 const cells          = [...document.querySelectorAll(".cell")];
 const resumeBtn      = document.getElementById("resume-btn");
 const exportLastBtn  = document.getElementById("export-last-btn");
@@ -522,6 +586,16 @@ function updateProgress() {
   progressEl.textContent = `${session.pos + 1} / ${session.order.length}`;
 }
 
+/* Trial accuracy counters: first-try accuracy (green) and eventual accuracy (yellow). */
+function updateTrialCounters() {
+  if (!session) return;
+  const total = session.order.length;
+  const firstTry = session.results.filter(r => r.outcome === "first-correct").length;
+  const eventual = session.results.filter(r => r.outcome === "first-correct" || r.outcome === "retry-correct").length;
+  firstTryCounterEl.textContent = `First try: ${firstTry}/${total}`;
+  overallCounterEl.textContent = `Overall: ${eventual}/${total}`;
+}
+
 /* Draws the current item and starts the attempt clock. */
 function presentCurrent() {
   const cur = session.current;
@@ -542,6 +616,7 @@ function presentCurrent() {
 
   presentedAt = performance.now();
   updateProgress();
+  updateTrialCounters();
 }
 
 /* Preload every picture in the bank so no cell is empty mid-session. */
@@ -609,6 +684,7 @@ function finishItem(outcome) {
     itemId: it.id, level: it.level, category: it.category, target: it.target,
     outcome, attemptsUsed: s.attemptNo
   });
+  updateTrialCounters();
   s.itemDone = true;      // lets a resumed session skip an already recorded trial
   save();
   timer = setTimeout(nextItem, CONFIG.FEEDBACK_MS);
